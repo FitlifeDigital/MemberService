@@ -24,6 +24,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__MemberDb: "Host=member-db;Port=5432;Database=members;Username=postgres;Password=dev"
+      Jwt__Key: "${JWT_KEY:-FitlifeDigital-Dev-Secret-Key-2026-Min32Chars!}"
     depends_on:
       member-db:
         condition: service_healthy
