@@ -1,6 +1,7 @@
 using MemberService.Api.Data;
 using MemberService.Api.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Testcontainers.PostgreSql;
 
 namespace MemberService.Tests;
@@ -62,5 +63,30 @@ public class EfMemberRepositoryTests : IAsyncLifetime
 
         Assert.Single(result);
         Assert.Equal("Theis", result[0].Name);
+    }
+
+    [Fact]
+    public async Task DatabaseHealthCheck_returns_healthy_when_database_is_running()
+    {
+        await using var ctx = CreateContext();
+        var check = new DatabaseHealthCheck(ctx);
+
+        var result = await check.CheckHealthAsync(new HealthCheckContext());
+
+        Assert.Equal(HealthStatus.Healthy, result.Status);
+    }
+
+    [Fact]
+    public async Task DatabaseHealthCheck_returns_unhealthy_when_database_is_unreachable()
+    {
+        var options = new DbContextOptionsBuilder<MemberDbContext>()
+            .UseNpgsql("Host=localhost;Port=1;Database=members;Username=postgres;Password=dev;Timeout=1")
+            .Options;
+        await using var ctx = new MemberDbContext(options);
+        var check = new DatabaseHealthCheck(ctx);
+
+        var result = await check.CheckHealthAsync(new HealthCheckContext());
+
+        Assert.Equal(HealthStatus.Unhealthy, result.Status);
     }
 }
