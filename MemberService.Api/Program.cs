@@ -1,6 +1,7 @@
 using System.Text;
 using MemberService.Api.Data;
 using MemberService.Api.Domain;
+using MemberService.Api.Legacy;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -16,6 +17,8 @@ builder.Services.AddHealthChecks()
 builder.Services.AddDbContext<MemberDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("MemberDb")));
 builder.Services.AddScoped<IMemberRepository, EfMemberRepository>();
+builder.Services.AddSingleton<ILegacyMemberSystem, SimulatedLegacyMemberSystem>();
+builder.Services.AddScoped<IMembershipStatusAdapter, LegacyMemberAdapter>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer();
