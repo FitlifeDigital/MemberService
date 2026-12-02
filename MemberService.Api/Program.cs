@@ -7,7 +7,8 @@ var builder = WebApplication.CreateBuilder(args);
 // --- Services (før builder.Build) ---
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddCheck<DatabaseHealthCheck>("database");
 
 builder.Services.AddDbContext<MemberDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("MemberDb")));
@@ -31,7 +32,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 // --- Pipeline ---
-if (app.Environment.IsDevelopment()) app.MapOpenApi();
+app.MapOpenApi();
 
 app.MapControllers();
 app.MapHealthChecks("/health");
