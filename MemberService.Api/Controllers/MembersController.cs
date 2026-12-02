@@ -1,6 +1,7 @@
 using MemberService.Api.Auth;
 using MemberService.Api.Data;
 using MemberService.Api.Domain;
+using MemberService.Api.Legacy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 namespace MemberService.Api.Controllers;
@@ -45,5 +46,18 @@ public class MembersController(IMemberRepository repo) : ControllerBase
         if (request.ShareActivity) member.GiveConsent(); else member.WithdrawConsent();
         await repo.SaveAsync(member);
         return NoContent();
+    }
+
+    [HttpGet("{id:guid}/membership-status")]
+    public async Task<ActionResult<MembershipStatusDto>> GetMembershipStatus(
+        Guid id,
+        [FromServices] IMembershipStatusAdapter statusAdapter)
+    {
+        var member = await repo.GetAsync(id);
+        if (member is null) return NotFound();
+        if (!User.CanView(member)) return Forbid();
+
+        var status = await statusAdapter.GetStatusAsync(id);
+        return Ok(MembershipStatusDto.From(status));
     }
 }

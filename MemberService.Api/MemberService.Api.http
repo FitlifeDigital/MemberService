@@ -33,3 +33,7 @@ Authorization: Bearer {{trainerToken}}
 ### Træner forsøger at hente en anden træners medlemmer (skal give 403 Forbidden)
 GET {{host}}/api/trainers/99999999-9999-9999-9999-999999999999/members
 Authorization: Bearer {{trainerToken}}
+
+### Hent Theis' betalings- og adgangsstatus fra 2012-medlemssystemet (via adapter)
+GET {{host}}/api/members/22222222-2222-2222-2222-222222222222/membership-status
+Authorization: Bearer {{trainerToken}}
