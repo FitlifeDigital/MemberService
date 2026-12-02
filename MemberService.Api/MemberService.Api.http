@@ -1,22 +1,35 @@
 @host = http://localhost:5057
+@trainerToken = INDSÆT_JWT_FRA_IDENTITY_SERVICE_FOR_TRÆNER
+@theisToken = INDSÆT_JWT_FRA_IDENTITY_SERVICE_FOR_THEIS
 
-### Health
+### Health (kræver ikke JWT)
 GET {{host}}/health
 
-### Hent Theis
-GET http://localhost:5057/api/members/22222222-2222-2222-2222-222222222222
+### Uden JWT (skal give 401 Unauthorized)
+GET {{host}}/api/members/22222222-2222-2222-2222-222222222222
 
-### Theis giver samtykke
+### Hent Theis som hans egen træner
+GET {{host}}/api/members/22222222-2222-2222-2222-222222222222
+Authorization: Bearer {{trainerToken}}
+
+### Theis giver samtykke (kun Theis selv må dette)
 PUT {{host}}/api/members/22222222-2222-2222-2222-222222222222/consent
+Authorization: Bearer {{theisToken}}
 Content-Type: application/json
 
 { "shareActivity": true }
 
-### Hent Theis igen (efter samtykke)
-GET {{host}}/api/members/22222222-2222-2222-2222-222222222222
+### Træner forsøger at ændre Theis' samtykke (skal give 403 Forbidden)
+PUT {{host}}/api/members/22222222-2222-2222-2222-222222222222/consent
+Authorization: Bearer {{trainerToken}}
+Content-Type: application/json
 
-### Trænerens medlemmer
+{ "shareActivity": true }
+
+### Trænerens egne medlemmer
 GET {{host}}/api/trainers/11111111-1111-1111-1111-111111111111/members
+Authorization: Bearer {{trainerToken}}
 
-### Ukendt medlem (skal give 404)
-GET {{host}}/api/members/99999999-9999-9999-9999-999999999999
+### Træner forsøger at hente en anden træners medlemmer (skal give 403 Forbidden)
+GET {{host}}/api/trainers/99999999-9999-9999-9999-999999999999/members
+Authorization: Bearer {{trainerToken}}
