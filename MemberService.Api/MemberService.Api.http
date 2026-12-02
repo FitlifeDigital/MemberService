@@ -1,9 +1,10 @@
 @host = http://localhost:5057
 
-###
+### Health
+GET {{host}}/health
 
-### Hent Theis (før samtykke)
-GET {{host}}/api/members/22222222-2222-2222-2222-222222222222
+### Hent Theis
+GET http://localhost:5057/api/members/22222222-2222-2222-2222-222222222222
 
 ### Theis giver samtykke
 PUT {{host}}/api/members/22222222-2222-2222-2222-222222222222/consent
