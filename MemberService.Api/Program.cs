@@ -1,23 +1,20 @@
+using MemberService.Api.Data;
+using MemberService.Api.Domain;
+
 var builder = WebApplication.CreateBuilder(args);
-
-// Add services to the container.
-
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<IMemberRepository, InMemoryMemberRepository>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
+var repo = app.Services.GetRequiredService<IMemberRepository>();
+var trainerId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+await repo.AddAsync(new Member(Guid.Parse("22222222-2222-2222-2222-222222222222"), "Theis", trainerId));
+await repo.AddAsync(new Member(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Mikkel", trainerId));
 
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapControllers();
-
+app.MapHealthChecks("/health");
 app.Run();
