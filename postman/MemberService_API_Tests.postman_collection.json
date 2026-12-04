@@ -1,0 +1,338 @@
+{
+  "info": {
+    "name": "MemberService - API Tests (Succes & Fejlscenarier)",
+    "description": "Komplet API-testsuite for MemberService (inkl. automatisk HS256 JWT-generering med samme claims som IdentityService, så hele samlingen kan køres direkte mod MemberService på port 5057).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function base64url(source) {",
+          "  let encoded = CryptoJS.enc.Base64.stringify(source);",
+          "  return encoded.replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+          "}",
+          "function createJwt(sub, role, secret) {",
+          "  const header = { alg: 'HS256', typ: 'JWT' };",
+          "  const now = Math.floor(Date.now() / 1000);",
+          "  const payload = {",
+          "    sub: sub,",
+          "    'http://schemas.microsoft.com/ws/2008/06/identity/claims/role': role,",
+          "    iss: 'FitlifeIdentity',",
+          "    aud: 'FitlifeDigital',",
+          "    exp: now + 3600",
+          "  };",
+          "  const token = base64url(CryptoJS.enc.Utf8.parse(JSON.stringify(header))) + '.' + base64url(CryptoJS.enc.Utf8.parse(JSON.stringify(payload)));",
+          "  const sig = base64url(CryptoJS.HmacSHA256(token, secret));",
+          "  return token + '.' + sig;",
+          "}",
+          "const key = pm.collectionVariables.get('jwtKey');",
+          "pm.collectionVariables.set('trainerToken', createJwt(pm.collectionVariables.get('trainerId'), 'trainer', key));",
+          "pm.collectionVariables.set('theisToken', createJwt(pm.collectionVariables.get('theisId'), 'member', key));",
+          "pm.collectionVariables.set('mikkelToken', createJwt(pm.collectionVariables.get('mikkelId'), 'member', key));",
+          "pm.collectionVariables.set('forgedToken', createJwt(pm.collectionVariables.get('trainerId'), 'trainer', 'Wrong-Secret-Key-That-Must-Be-Rejected-401!'));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5057" },
+    { "key": "jwtKey", "value": "FitlifeDigital-Dev-Secret-Key-2026-Min32Chars!" },
+    { "key": "trainerId", "value": "11111111-1111-1111-1111-111111111111" },
+    { "key": "theisId", "value": "22222222-2222-2222-2222-222222222222" },
+    { "key": "mikkelId", "value": "33333333-3333-3333-3333-333333333333" },
+    { "key": "unknownId", "value": "99999999-9999-9999-9999-999999999999" },
+    { "key": "trainerToken", "value": "" },
+    { "key": "theisToken", "value": "" },
+    { "key": "mikkelToken", "value": "" },
+    { "key": "forgedToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Succescases (Normal adfærd)",
+      "item": [
+        {
+          "name": "TC01 - GET /health svarer 200 Healthy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status er 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Body er Healthy', () => pm.expect(pm.response.text()).to.eql('Healthy'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "TC02 - GET /api/trainers/{trainerId}/members henter egne medlemmer (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status er 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Indeholder Theis og Mikkel', () => {",
+                  "  const names = pm.response.json().map(m => m.name);",
+                  "  pm.expect(names).to.include('Theis');",
+                  "  pm.expect(names).to.include('Mikkel');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{trainerToken}}" }],
+            "url": "{{baseUrl}}/api/trainers/{{trainerId}}/members"
+          }
+        },
+        {
+          "name": "TC03 - PUT /api/members/{theisId}/consent Theis giver samtykke (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status er 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{theisToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"shareActivity\": true }"
+            },
+            "url": "{{baseUrl}}/api/members/{{theisId}}/consent"
+          }
+        },
+        {
+          "name": "TC04 - GET /api/members/{theisId} viser hasConsent = true (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status er 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('hasConsent er true efter samtykke', () => {",
+                  "  pm.expect(pm.response.json().hasConsent).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{trainerToken}}" }],
+            "url": "{{baseUrl}}/api/members/{{theisId}}"
+          }
+        },
+        {
+          "name": "TC05 - GET /api/members/{theisId}/membership-status via 2012-adapter (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status er 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Medlemskab er aktivt og betalt via adapter', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.hasPaid).to.eql(true);",
+                  "  pm.expect(body.hasActiveAccess).to.eql(true);",
+                  "  pm.expect(body.isActive).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{trainerToken}}" }],
+            "url": "{{baseUrl}}/api/members/{{theisId}}/membership-status"
+          }
+        },
+        {
+          "name": "TC06 - POST /api/members opretter nyt medlem under træneren (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status er 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Nyt medlem har hasConsent = false som standard', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.name).to.eql('Anders');",
+                  "  pm.expect(body.hasConsent).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{trainerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"name\": \"Anders\", \"trainerId\": \"{{trainerId}}\" }"
+            },
+            "url": "{{baseUrl}}/api/members"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Kant- og fejlscenarier (401, 403, 404)",
+      "item": [
+        {
+          "name": "TC07 - Uden JWT-token afvises med 401 Unauthorized",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Afvises med 401 Unauthorized uden token', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/members/{{theisId}}"
+          }
+        },
+        {
+          "name": "TC08 - Forfalsket JWT-signatur afvises med 401 Unauthorized",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Afvises med 401 Unauthorized ved ugyldig signatur', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{forgedToken}}" }],
+            "url": "{{baseUrl}}/api/members/{{theisId}}"
+          }
+        },
+        {
+          "name": "TC09 - Træner forsøger at hente en anden træners medlemmer -> 403 Forbidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Afvises med 403 Forbidden (Refuse)', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{trainerToken}}" }],
+            "url": "{{baseUrl}}/api/trainers/{{unknownId}}/members"
+          }
+        },
+        {
+          "name": "TC10 - Træner forsøger at ændre Theis' samtykke -> 403 Forbidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Træner afvises med 403 Forbidden på samtykke', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{trainerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"shareActivity\": false }"
+            },
+            "url": "{{baseUrl}}/api/members/{{theisId}}/consent"
+          }
+        },
+        {
+          "name": "TC11 - Theis forsøger at ændre Mikkels samtykke -> 403 Forbidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Andet medlem afvises med 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{theisToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"shareActivity\": true }"
+            },
+            "url": "{{baseUrl}}/api/members/{{mikkelId}}/consent"
+          }
+        },
+        {
+          "name": "TC12 - Ukendt medlem returnerer 404 Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ukendt ID giver 404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{trainerToken}}" }],
+            "url": "{{baseUrl}}/api/members/{{unknownId}}"
+          }
+        }
+      ]
+    }
+  ]
+}
