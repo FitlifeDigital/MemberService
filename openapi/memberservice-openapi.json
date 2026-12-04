@@ -1,0 +1,172 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "MemberService.Api | v1",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5057/"
+    }
+  ],
+  "paths": {
+    "/api/members/{id}": {
+      "get": {
+        "tags": ["Members"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberDto" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trainers/{trainerId}/members": {
+      "get": {
+        "tags": ["Members"],
+        "parameters": [
+          {
+            "name": "trainerId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/MemberDto" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members": {
+      "post": {
+        "tags": ["Members"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateMemberRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MemberDto" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members/{id}/consent": {
+      "put": {
+        "tags": ["Members"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ConsentRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "OK" }
+        }
+      }
+    },
+    "/api/members/{id}/membership-status": {
+      "get": {
+        "tags": ["Members"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MembershipStatusDto" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ConsentRequest": {
+        "required": ["shareActivity"],
+        "type": "object",
+        "properties": {
+          "shareActivity": { "type": "boolean" }
+        }
+      },
+      "CreateMemberRequest": {
+        "required": ["name", "trainerId"],
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "trainerId": { "type": "string", "format": "uuid" }
+        }
+      },
+      "MemberDto": {
+        "required": ["id", "name", "trainerId", "hasConsent"],
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "trainerId": { "type": "string", "format": "uuid" },
+          "hasConsent": { "type": "boolean" }
+        }
+      },
+      "MembershipStatusDto": {
+        "required": ["hasPaid", "hasActiveAccess", "isActive"],
+        "type": "object",
+        "properties": {
+          "hasPaid": { "type": "boolean" },
+          "hasActiveAccess": { "type": "boolean" },
+          "isActive": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "tags": [{ "name": "Members" }]
+}
