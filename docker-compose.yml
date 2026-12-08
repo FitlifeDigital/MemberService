@@ -1,0 +1,33 @@
+services:
+  member-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: members
+    ports:
+      - "5433:5432"
+    volumes:
+      - member-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d members"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  member-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5057:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__MemberDb: "Host=member-db;Port=5432;Database=members;Username=postgres;Password=dev"
+      Jwt__Key: "${JWT_KEY:-FitlifeDigital-Dev-Secret-Key-2026-Min32Chars!}"
+    depends_on:
+      member-db:
+        condition: service_healthy
+
+volumes:
+  member-db-data:

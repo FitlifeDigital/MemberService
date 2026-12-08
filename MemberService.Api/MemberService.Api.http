@@ -1,6 +1,39 @@
-@MemberService.Api_HostAddress = http://localhost:5057
+@host = http://localhost:5057
+@trainerToken = INDSÆT_JWT_FRA_IDENTITY_SERVICE_FOR_TRÆNER
+@theisToken = INDSÆT_JWT_FRA_IDENTITY_SERVICE_FOR_THEIS
 
-GET {{MemberService.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Health (kræver ikke JWT)
+GET {{host}}/health
 
-###
+### Uden JWT (skal give 401 Unauthorized)
+GET {{host}}/api/members/22222222-2222-2222-2222-222222222222
+
+### Hent Theis som hans egen træner
+GET {{host}}/api/members/22222222-2222-2222-2222-222222222222
+Authorization: Bearer {{trainerToken}}
+
+### Theis giver samtykke (kun Theis selv må dette)
+PUT {{host}}/api/members/22222222-2222-2222-2222-222222222222/consent
+Authorization: Bearer {{theisToken}}
+Content-Type: application/json
+
+{ "shareActivity": true }
+
+### Træner forsøger at ændre Theis' samtykke (skal give 403 Forbidden)
+PUT {{host}}/api/members/22222222-2222-2222-2222-222222222222/consent
+Authorization: Bearer {{trainerToken}}
+Content-Type: application/json
+
+{ "shareActivity": true }
+
+### Trænerens egne medlemmer
+GET {{host}}/api/trainers/11111111-1111-1111-1111-111111111111/members
+Authorization: Bearer {{trainerToken}}
+
+### Træner forsøger at hente en anden træners medlemmer (skal give 403 Forbidden)
+GET {{host}}/api/trainers/99999999-9999-9999-9999-999999999999/members
+Authorization: Bearer {{trainerToken}}
+
+### Hent Theis' betalings- og adgangsstatus fra 2012-medlemssystemet (via adapter)
+GET {{host}}/api/members/22222222-2222-2222-2222-222222222222/membership-status
+Authorization: Bearer {{trainerToken}}
