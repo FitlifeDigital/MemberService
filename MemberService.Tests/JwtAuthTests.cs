@@ -16,6 +16,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace MemberService.Tests;
 
+[TestClass]
 public class JwtAuthTests
 {
     private const string TestKey = "FitlifeDigital-Dev-Secret-Key-2026-Min32Chars!";
@@ -72,17 +73,17 @@ public class JwtAuthTests
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Endpoints_require_valid_jwt_and_return_401_without_token()
     {
         using var client = CreateTestClient();
 
         var response = await client.GetAsync($"/api/members/{TheisId}");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Endpoints_return_401_when_jwt_is_signed_with_wrong_key()
     {
         using var client = CreateTestClient();
@@ -91,10 +92,10 @@ public class JwtAuthTests
 
         var response = await client.GetAsync($"/api/members/{TheisId}");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Trainer_can_only_fetch_own_members_via_jwt()
     {
         using var client = CreateTestClient();
@@ -104,11 +105,11 @@ public class JwtAuthTests
         var ownResponse = await client.GetAsync($"/api/trainers/{TrainerId}/members");
         var otherTrainerResponse = await client.GetAsync($"/api/trainers/{Guid.NewGuid()}/members");
 
-        Assert.Equal(HttpStatusCode.OK, ownResponse.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, otherTrainerResponse.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, ownResponse.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Forbidden, otherTrainerResponse.StatusCode);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Member_can_only_update_own_consent_via_jwt()
     {
         using var client = CreateTestClient();
@@ -118,7 +119,7 @@ public class JwtAuthTests
         var ownConsent = await client.PutAsJsonAsync($"/api/members/{TheisId}/consent", new ConsentRequest(true));
         var mikkelsConsent = await client.PutAsJsonAsync($"/api/members/{MikkelId}/consent", new ConsentRequest(true));
 
-        Assert.Equal(HttpStatusCode.NoContent, ownConsent.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, mikkelsConsent.StatusCode);
+        Assert.AreEqual(HttpStatusCode.NoContent, ownConsent.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Forbidden, mikkelsConsent.StatusCode);
     }
 }
