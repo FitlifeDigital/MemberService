@@ -6,24 +6,28 @@ using Testcontainers.PostgreSql;
 
 namespace MemberService.Tests;
 
-public class EfMemberRepositoryTests : IAsyncLifetime
+[TestClass]
+public class EfMemberRepositoryTests
 {
-    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:17").Build();
-    
-    public Task InitializeAsync() => _db.StartAsync();
-    public Task DisposeAsync() => _db.DisposeAsync().AsTask();
+    private static readonly PostgreSqlContainer Db = new PostgreSqlBuilder("postgres:17").Build();
 
-    private MemberDbContext CreateContext()
+    [ClassInitialize]
+    public static Task InitializeAsync(TestContext _) => Db.StartAsync();
+
+    [ClassCleanup]
+    public static Task DisposeAsync() => Db.DisposeAsync().AsTask();
+
+    private static MemberDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<MemberDbContext>()
-            .UseNpgsql(_db.GetConnectionString())
+            .UseNpgsql(Db.GetConnectionString())
             .Options;
         var context = new MemberDbContext(options);
         context.Database.Migrate();
         return context;
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Consent_is_saved_and_read_back_from_database()
     {
         var id = Guid.NewGuid();
@@ -42,13 +46,13 @@ public class EfMemberRepositoryTests : IAsyncLifetime
             var repo = new EfMemberRepository(ctx);
             var loaded = await repo.GetAsync(id);
 
-            Assert.NotNull(loaded);
-            Assert.Equal(trainerId, loaded!.TrainerId);
-            Assert.True(loaded.CanShareActivityWithTrainer());
+            Assert.IsNotNull(loaded);
+            Assert.AreEqual(trainerId, loaded.TrainerId);
+            Assert.IsTrue(loaded.CanShareActivityWithTrainer());
         }
     }
 
-    [Fact]
+    [TestMethod]
     public async Task GetByTrainer_only_returns_that_trainers_members()
     {
         var trainerA = Guid.NewGuid();
@@ -61,11 +65,11 @@ public class EfMemberRepositoryTests : IAsyncLifetime
 
         var result = await repo.GetByTrainerAsync(trainerA);
 
-        Assert.Single(result);
-        Assert.Equal("Theis", result[0].Name);
+        Assert.AreEqual(1, result.Count);
+        Assert.AreEqual("Theis", result[0].Name);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task DatabaseHealthCheck_returns_healthy_when_database_is_running()
     {
         await using var ctx = CreateContext();
@@ -73,10 +77,10 @@ public class EfMemberRepositoryTests : IAsyncLifetime
 
         var result = await check.CheckHealthAsync(new HealthCheckContext());
 
-        Assert.Equal(HealthStatus.Healthy, result.Status);
+        Assert.AreEqual(HealthStatus.Healthy, result.Status);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task DatabaseHealthCheck_returns_unhealthy_when_database_is_unreachable()
     {
         var options = new DbContextOptionsBuilder<MemberDbContext>()
@@ -87,6 +91,6 @@ public class EfMemberRepositoryTests : IAsyncLifetime
 
         var result = await check.CheckHealthAsync(new HealthCheckContext());
 
-        Assert.Equal(HealthStatus.Unhealthy, result.Status);
+        Assert.AreEqual(HealthStatus.Unhealthy, result.Status);
     }
 }

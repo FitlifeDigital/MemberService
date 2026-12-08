@@ -2,39 +2,40 @@ using MemberService.Api.Domain;
 
 namespace MemberService.Tests;
 
+[TestClass]
 public class MemberTests
 {
-    [Fact]
+    [TestMethod]
     public void Trainer_cannot_see_activity_without_consent()
     {
         var member = new Member(Guid.NewGuid(), "Theis", trainerId: Guid.NewGuid());
 
-        Assert.False(member.CanShareActivityWithTrainer());
+        Assert.IsFalse(member.CanShareActivityWithTrainer());
     }
 
-    [Fact]
+    [TestMethod]
     public void Trainer_can_see_activity_after_consent_is_given()
     {
         var member = new Member(Guid.NewGuid(), "Theis", trainerId: Guid.NewGuid());
 
         member.GiveConsent();
 
-        Assert.True(member.CanShareActivityWithTrainer());
+        Assert.IsTrue(member.CanShareActivityWithTrainer());
     }
 
-    [Fact]
+    [TestMethod]
     public void Member_must_have_a_name()
     {
-        Assert.Throws<ArgumentException>(() => new Member(Guid.NewGuid(), "", Guid.NewGuid()));
+        Assert.ThrowsException<ArgumentException>(() => new Member(Guid.NewGuid(), "", Guid.NewGuid()));
     }
 
-    [Fact]
+    [TestMethod]
     public void Consent_can_be_withdrawn()
     {
         var member = new Member(Guid.NewGuid(), "Theis", Guid.NewGuid());
         member.GiveConsent();
         member.WithdrawConsent();
 
-        Assert.False(member.CanShareActivityWithTrainer());
+        Assert.IsFalse(member.CanShareActivityWithTrainer());
     }
 }
