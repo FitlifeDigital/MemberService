@@ -3,9 +3,10 @@ using Moq;
 
 namespace MemberService.Tests;
 
+[TestClass]
 public class LegacyMemberAdapterTests
 {
-    [Fact]
+    [TestMethod]
     public async Task Active_paid_legacy_record_is_mapped_to_active_membership()
     {
         var memberId = Guid.NewGuid();
@@ -16,12 +17,12 @@ public class LegacyMemberAdapterTests
 
         var status = await adapter.GetStatusAsync(memberId);
 
-        Assert.True(status.HasPaid);
-        Assert.True(status.HasActiveAccess);
-        Assert.True(status.IsActive);
+        Assert.IsTrue(status.HasPaid);
+        Assert.IsTrue(status.HasActiveAccess);
+        Assert.IsTrue(status.IsActive);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Unpaid_legacy_record_is_mapped_to_inactive_membership()
     {
         var memberId = Guid.NewGuid();
@@ -32,12 +33,12 @@ public class LegacyMemberAdapterTests
 
         var status = await adapter.GetStatusAsync(memberId);
 
-        Assert.False(status.HasPaid);
-        Assert.True(status.HasActiveAccess);
-        Assert.False(status.IsActive);
+        Assert.IsFalse(status.HasPaid);
+        Assert.IsTrue(status.HasActiveAccess);
+        Assert.IsFalse(status.IsActive);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Blocked_keyfob_in_legacy_system_is_mapped_to_inactive_membership()
     {
         var memberId = Guid.NewGuid();
@@ -48,12 +49,12 @@ public class LegacyMemberAdapterTests
 
         var status = await adapter.GetStatusAsync(memberId);
 
-        Assert.True(status.HasPaid);
-        Assert.False(status.HasActiveAccess);
-        Assert.False(status.IsActive);
+        Assert.IsTrue(status.HasPaid);
+        Assert.IsFalse(status.HasActiveAccess);
+        Assert.IsFalse(status.IsActive);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task Unknown_member_in_legacy_system_returns_inactive_status()
     {
         var memberId = Guid.NewGuid();
@@ -63,12 +64,12 @@ public class LegacyMemberAdapterTests
 
         var status = await adapter.GetStatusAsync(memberId);
 
-        Assert.False(status.HasPaid);
-        Assert.False(status.HasActiveAccess);
-        Assert.False(status.IsActive);
+        Assert.IsFalse(status.HasPaid);
+        Assert.IsFalse(status.HasActiveAccess);
+        Assert.IsFalse(status.IsActive);
     }
 
-    [Fact]
+    [TestMethod]
     public async Task SimulatedLegacyMemberSystem_has_active_testdata_for_seeded_members()
     {
         var theisId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -76,6 +77,6 @@ public class LegacyMemberAdapterTests
 
         var status = await adapter.GetStatusAsync(theisId);
 
-        Assert.True(status.IsActive);
+        Assert.IsTrue(status.IsActive);
     }
 }
