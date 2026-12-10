@@ -58,11 +58,13 @@ jobs:
       - name: Build and Tag Docker Image (Semantic Versioning)
         env:
           IMAGE_REPO: ghcr.io/fitlifedigital/member-service
+          REPO_URL: https://github.com/${{ github.repository }}
           SEMVER: ${{ steps.semver.outputs.version }}
           SHORT_SHA: ${{ steps.semver.outputs.sha }}
         run: |
           if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
             docker build -f Dockerfile \
+              --label "org.opencontainers.image.source=${REPO_URL}" \
               -t "${IMAGE_REPO}:${SEMVER}" \
               -t "${IMAGE_REPO}:latest" \
               -t "${IMAGE_REPO}:sha-${SHORT_SHA}" .
@@ -71,6 +73,7 @@ jobs:
             docker push "${IMAGE_REPO}:sha-${SHORT_SHA}"
           else
             docker build -f Dockerfile \
+              --label "org.opencontainers.image.source=${REPO_URL}" \
               -t "${IMAGE_REPO}:${SEMVER}-develop" \
               -t "${IMAGE_REPO}:develop" \
               -t "${IMAGE_REPO}:sha-${SHORT_SHA}" .
