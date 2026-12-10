@@ -1,10 +1,14 @@
-name: .NET CI
+name: .NET CI & Docker Build Pipeline
 
 on:
   push:
     branches: [ "develop", "main" ]
   pull_request:
     branches: [ "develop", "main" ]
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   build-and-test:
@@ -23,7 +27,67 @@ jobs:
         run: dotnet restore
 
       - name: Build
-        run: dotnet build --no-restore
+        run: dotnet build --no-restore -c Release
 
-      - name: Test
-        run: dotnet test --no-build --verbosity normal
+      - name: Test (Unit, Resilience, JWT & Testcontainers PostgreSQL)
+        run: dotnet test --no-build -c Release --verbosity normal
+
+  docker-build-and-push:
+    needs: build-and-test
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Extract Semantic Version from MemberService.Api.csproj
+        id: semver
+        run: |
+          VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' MemberService.Api/MemberService.Api.csproj | tr -d '[:space:]')
+          echo "version=${VERSION:-1.0.0}" >> "$GITHUB_OUTPUT"
+          echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Tag Docker Image (Semantic Versioning)
+        env:
+          IMAGE_REPO: ghcr.io/fitlifedigital/member-service
+          SEMVER: ${{ steps.semver.outputs.version }}
+          SHORT_SHA: ${{ steps.semver.outputs.sha }}
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            docker build -f Dockerfile \
+              -t "${IMAGE_REPO}:${SEMVER}" \
+              -t "${IMAGE_REPO}:latest" \
+              -t "${IMAGE_REPO}:sha-${SHORT_SHA}" .
+            docker push "${IMAGE_REPO}:${SEMVER}"
+            docker push "${IMAGE_REPO}:latest"
+            docker push "${IMAGE_REPO}:sha-${SHORT_SHA}"
+          else
+            docker build -f Dockerfile \
+              -t "${IMAGE_REPO}:${SEMVER}-develop" \
+              -t "${IMAGE_REPO}:develop" \
+              -t "${IMAGE_REPO}:sha-${SHORT_SHA}" .
+            docker push "${IMAGE_REPO}:${SEMVER}-develop"
+            docker push "${IMAGE_REPO}:develop"
+            docker push "${IMAGE_REPO}:sha-${SHORT_SHA}"
+          fi
+
+      - name: Optional Push to Docker Hub (if DOCKER_USER secret is configured)
+        if: ${{ env.DOCKER_USER != '' }}
+        env:
+          DOCKER_USER: ${{ secrets.DOCKER_USER }}
+          DOCKER_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+          SEMVER: ${{ steps.semver.outputs.version }}
+        run: |
+          echo "${DOCKER_TOKEN}" | docker login -u "${DOCKER_USER}" --password-stdin
+          docker tag "ghcr.io/fitlifedigital/member-service:sha-${{ steps.semver.outputs.sha }}" "${DOCKER_USER}/member-service:${SEMVER}"
+          docker tag "ghcr.io/fitlifedigital/member-service:sha-${{ steps.semver.outputs.sha }}" "${DOCKER_USER}/member-service:latest"
+          docker push "${DOCKER_USER}/member-service:${SEMVER}"
+          docker push "${DOCKER_USER}/member-service:latest"
