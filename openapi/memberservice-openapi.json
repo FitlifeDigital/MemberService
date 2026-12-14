@@ -1,18 +1,30 @@
 {
-  "openapi": "3.0.1",
+  "openapi": "3.0.3",
   "info": {
-    "title": "MemberService.Api | v1",
-    "version": "1.0.0"
+    "title": "MemberService.Api",
+    "version": "1.1.0",
+    "description": "FitLife Digital MemberService — Medlemsdomæne, trænerrelation, GDPR-samtykke og resilient Anti-Corruption Layer mod 2012-medlemssystemet."
   },
   "servers": [
     {
-      "url": "http://localhost:5057/"
+      "url": "http://localhost:8000",
+      "description": "Via API-Gateway"
+    },
+    {
+      "url": "http://localhost:5057",
+      "description": "Lokal udvikling"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
     }
   ],
   "paths": {
     "/api/members/{id}": {
       "get": {
         "tags": ["Members"],
+        "summary": "Hent medlem og samtykkestatus",
         "parameters": [
           {
             "name": "id",
@@ -24,18 +36,26 @@
         "responses": {
           "200": {
             "description": "OK",
+            "headers": {
+              "X-Correlation-ID": { "schema": { "type": "string" } },
+              "X-Served-By": { "schema": { "type": "string" } }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/MemberDto" }
               }
             }
-          }
+          },
+          "401": { "description": "Manglende eller ugyldigt JWT" },
+          "403": { "description": "Ingen adgang til dette medlem" },
+          "404": { "description": "Medlem findes ikke" }
         }
       }
     },
     "/api/trainers/{trainerId}/members": {
       "get": {
         "tags": ["Members"],
+        "summary": "Hent medlemmer tilknyttet en træner",
         "parameters": [
           {
             "name": "trainerId",
@@ -55,13 +75,16 @@
                 }
               }
             }
-          }
+          },
+          "401": { "description": "Manglende eller ugyldigt JWT" },
+          "403": { "description": "Kun træneren selv må hente sine medlemmer" }
         }
       }
     },
     "/api/members": {
       "post": {
         "tags": ["Members"],
+        "summary": "Opret nyt medlem",
         "requestBody": {
           "required": true,
           "content": {
@@ -71,20 +94,31 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/MemberDto" }
               }
             }
-          }
+          },
+          "400": {
+            "description": "Valideringsfejl på input",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetails" }
+              }
+            }
+          },
+          "401": { "description": "Manglende eller ugyldigt JWT" },
+          "403": { "description": "Kun træneren selv må oprette medlem på eget TrainerId" }
         }
       }
     },
     "/api/members/{id}/consent": {
       "put": {
         "tags": ["Members"],
+        "summary": "Opdater GDPR-samtykke til deling af aktivitetsdata",
         "parameters": [
           {
             "name": "id",
@@ -102,13 +136,17 @@
           }
         },
         "responses": {
-          "200": { "description": "OK" }
+          "204": { "description": "Samtykke opdateret" },
+          "401": { "description": "Manglende eller ugyldigt JWT" },
+          "403": { "description": "Kun medlemmet selv kan ændre sit samtykke" },
+          "404": { "description": "Medlem findes ikke" }
         }
       }
     },
     "/api/members/{id}/membership-status": {
       "get": {
         "tags": ["Members"],
+        "summary": "Hent betalings- og adgangsstatus via resilient 2012-adapter (Timeout, Retry & Circuit Breaker)",
         "parameters": [
           {
             "name": "id",
@@ -125,12 +163,30 @@
                 "schema": { "$ref": "#/components/schemas/MembershipStatusDto" }
               }
             }
+          },
+          "401": { "description": "Manglende eller ugyldigt JWT" },
+          "403": { "description": "Ingen adgang til dette medlem" },
+          "404": { "description": "Medlem findes ikke" },
+          "503": {
+            "description": "2012-medlemssystemet er utilgængeligt eller isoleret af Circuit Breaker",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ProblemDetails" }
+              }
+            }
           }
         }
       }
     }
   },
   "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
     "schemas": {
       "ConsentRequest": {
         "required": ["shareActivity"],
@@ -143,7 +199,7 @@
         "required": ["name", "trainerId"],
         "type": "object",
         "properties": {
-          "name": { "type": "string" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
           "trainerId": { "type": "string", "format": "uuid" }
         }
       },
@@ -164,6 +220,17 @@
           "hasPaid": { "type": "boolean" },
           "hasActiveAccess": { "type": "boolean" },
           "isActive": { "type": "boolean" }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" },
+          "correlationId": { "type": "string" },
+          "servedBy": { "type": "string" }
         }
       }
     }
