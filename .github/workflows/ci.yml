@@ -68,15 +68,26 @@ jobs:
               -t "${IMAGE_REPO}:${SEMVER}" \
               -t "${IMAGE_REPO}:latest" \
               -t "${IMAGE_REPO}:sha-${SHORT_SHA}" .
-            docker push "${IMAGE_REPO}:${SEMVER}"
-            docker push "${IMAGE_REPO}:latest"
-            docker push "${IMAGE_REPO}:sha-${SHORT_SHA}"
           else
             docker build -f Dockerfile \
               --label "org.opencontainers.image.source=${REPO_URL}" \
               -t "${IMAGE_REPO}:${SEMVER}-develop" \
               -t "${IMAGE_REPO}:develop" \
               -t "${IMAGE_REPO}:sha-${SHORT_SHA}" .
+          fi
+
+      - name: Push Docker Image to GHCR (non-blocking if org package rights restrict push)
+        continue-on-error: true
+        env:
+          IMAGE_REPO: ghcr.io/fitlifedigital/member-service
+          SEMVER: ${{ steps.semver.outputs.version }}
+          SHORT_SHA: ${{ steps.semver.outputs.sha }}
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            docker push "${IMAGE_REPO}:${SEMVER}"
+            docker push "${IMAGE_REPO}:latest"
+            docker push "${IMAGE_REPO}:sha-${SHORT_SHA}"
+          else
             docker push "${IMAGE_REPO}:${SEMVER}-develop"
             docker push "${IMAGE_REPO}:develop"
             docker push "${IMAGE_REPO}:sha-${SHORT_SHA}"
